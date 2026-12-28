@@ -76,7 +76,11 @@ All devices in the code come in at once, as one entry for your home.
   shared devices from inside your network. If it leaks, remove Home Assistant in the app and
   connect it again.
 - Home Assistant signs in to each device with a challenge (the key never travels over the
-  network). The session is tied to Home Assistant's address and ends after 30 minutes unused.
+  network). With firmware 0.11.0 the sign-in is bound to Home Assistant's own address, so a false
+  device on your network can't pass it on. The session is tied to Home Assistant's address and
+  ends after 30 minutes unused.
+- Home Assistant must reach the devices directly, without NAT. For Home Assistant in Docker, use
+  host networking, as Home Assistant recommends.
 - Found a security problem? See [SECURITY.md](SECURITY.md). Please don't open a public issue.
 
 ## Problems

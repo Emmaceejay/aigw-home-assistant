@@ -12,6 +12,11 @@ by the app. Signing in:
     POST /api/session {"nonce", "sig", "member": id}, sig = hex(HMAC(device key, "session|" + nonce))
                                            -> {"token", "ttl": 1800, "member": true}
 
+Firmware 0.11.0 binds the sign-in to the address: its nonce answer says "bind" and "you" (the
+address it sees us at); we sign "session@<our address>|" + nonce and send "bind": true. Someone in
+between (a false mDNS announcement) can pass our signature on but can't use it: the device checks
+it against their address. Once a device has bound, we never sign it the old way again.
+
 then `Authorization: Session <token>`: GET /api/state (the channels shared with the member, the
 others as {"hidden": true}; the sensors' readings since firmware 0.11.0) and POST /api/ch. The
 session is tied to this computer's address and lasts 30 minutes after its last use.
@@ -24,6 +29,8 @@ import hashlib
 import hmac
 import json
 import re
+import socket
+from collections.abc import Callable
 from typing import Any
 
 import aiohttp
@@ -43,6 +50,10 @@ class AuthError(Exception):
 
 class DeviceError(Exception):
     """The device answered with an error."""
+
+
+class NotTheDeviceError(AuthError):
+    """Something between Home Assistant and the device (or a false announcement): not signed."""
 
 
 def _hexlen(s: Any, n: int) -> bool:
@@ -94,7 +105,8 @@ def sign(key_hex: str, purpose: str, nonce: str) -> str:
 class Device:
     """One device, reached at host:port, signed in as the member."""
 
-    def __init__(self, session: aiohttp.ClientSession, host: str, port: int, mac: str, member_id: str, km: str) -> None:
+    def __init__(self, session: aiohttp.ClientSession, host: str, port: int, mac: str, member_id: str, km: str,
+                 bound: bool = False, on_bound: Callable[[str], None] | None = None) -> None:
         self._http = session
         self.host, self.port, self.mac = host, int(port), mac.lower()
         self._member = member_id
@@ -102,6 +114,8 @@ class Device:
         self._token = ""
         self._lock = asyncio.Lock()
         self.state: dict | None = None            # the last full state
+        self.bound = bound                        # this device binds its sign-in (firmware 0.11.0): always bind
+        self._on_bound = on_bound                 # remembers that across restarts
 
     @property
     def base(self) -> str:
@@ -123,17 +137,44 @@ class Device:
             raise DeviceError(j.get("error") or f"HTTP {code}")
         return j
 
+    def _own_address(self) -> str:
+        """The address this computer reaches the device from: what the OS routes from (a UDP
+        "connect" sends nothing)."""
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect((self.host, self.port))
+                return s.getsockname()[0]
+        except OSError:
+            return ""
+
     async def sign_in(self) -> None:
         code, j = await self._call("GET", "/api/nonce", auth=False)
         if code != 200 or not j.get("nonce"):
             raise DeviceError(j.get("error") or f"HTTP {code}")
-        body = {"nonce": j["nonce"], "sig": sign(self._key, "session", j["nonce"]), "member": self._member}
+        purpose, bind = "session", bool(j.get("bind"))
+        if self.bound and not bind:
+            raise NotTheDeviceError(f"The device at {self.host} doesn't check addresses any more, as this device "
+                                    "did before: it may not be the real device. Not signed in.")
+        if bind:
+            me = await asyncio.get_running_loop().run_in_executor(None, self._own_address)
+            if not me or j.get("you") != me:
+                raise NotTheDeviceError(f"The device sees Home Assistant at {j.get('you') or '?'}, but Home Assistant is at "
+                                        f"{me or '?'}: something sits between them (a false device, or NAT such as Docker's "
+                                        "bridge network; use host networking). Not signed in.")
+            purpose = f"session@{me}"
+        body = {"nonce": j["nonce"], "sig": sign(self._key, purpose, j["nonce"]), "member": self._member}
+        if bind:
+            body["bind"] = True
         code, j = await self._call("POST", "/api/session", body, auth=False)
         if code in (401, 403, 409):
             raise AuthError(j.get("error") or "This device isn't shared with Home Assistant.")
         if code != 200 or not j.get("token"):
             raise DeviceError(j.get("error") or f"HTTP {code}")
         self._token = j["token"]
+        if bind and not self.bound:
+            self.bound = True
+            if self._on_bound:
+                self._on_bound(self.mac)
 
     async def _signed(self, method: str, path: str, body: dict | None = None) -> dict:
         """A request in the member's session: signs in first, and again once when it has ended."""

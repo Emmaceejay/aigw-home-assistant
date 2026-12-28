@@ -11,8 +11,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 
 from .api import Device
+from .const import DOMAIN
 from .coordinator import AigwCoordinator
 
 PLATFORMS = [Platform.LIGHT, Platform.SWITCH, Platform.FAN, Platform.SENSOR, Platform.BINARY_SENSOR]
@@ -33,12 +35,23 @@ def device_address(entry: ConfigEntry, dev: dict) -> tuple[str, int] | None:
 
 async def async_setup_entry(hass: HomeAssistant, entry: AigwConfigEntry) -> bool:
     http = async_get_clientsession(hass)
+    # Devices that bind their sign-in to the address (firmware 0.11.0, api.py): kept apart from the
+    # entry (saving it would reload the entry), so a false device can't make us sign the old way.
+    store: Store[dict] = Store(hass, 1, f"{DOMAIN}.bound.{entry.entry_id}")
+    bound: set[str] = set((await store.async_load() or {}).get("macs", []))
+
+    def remember(mac: str) -> None:
+        bound.add(mac)
+        store.async_delay_save(lambda: {"macs": sorted(bound)}, 1)
+
     coordinators: dict[str, AigwCoordinator] = {}
     for dev in entry.data["devices"]:
         where = device_address(entry, dev)
         if not where:
             continue                       # not found on the network yet: mDNS adds it (the entry reloads)
-        c = AigwCoordinator(hass, entry, Device(http, where[0], where[1], dev["mac"], entry.data["member"], entry.data["km"]), dev["name"])
+        device = Device(http, where[0], where[1], dev["mac"], entry.data["member"], entry.data["km"],
+                        bound=dev["mac"] in bound, on_bound=remember)
+        c = AigwCoordinator(hass, entry, device, dev["name"])
         await c.async_refresh()            # one device off doesn't stop the others; its entities come when it answers
         coordinators[dev["mac"]] = c
     entry.runtime_data = coordinators
@@ -53,3 +66,7 @@ async def _reload(hass: HomeAssistant, entry: AigwConfigEntry) -> None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: AigwConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: AigwConfigEntry) -> None:
+    await Store(hass, 1, f"{DOMAIN}.bound.{entry.entry_id}").async_remove()

@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import AuthError, Device, DeviceError
+from .api import AuthError, Device, DeviceError, NotTheDeviceError
 from .const import DOMAIN, POLL_SECONDS
 
 LOGGER = logging.getLogger(__package__)
@@ -29,6 +29,8 @@ class AigwCoordinator(DataUpdateCoordinator[dict]):
             if not self.info:
                 self.info = await self.device.info()
             return await self.device.refresh()
+        except NotTheDeviceError as e:
+            raise UpdateFailed(str(e)) from e
         except AuthError as e:
             raise UpdateFailed(f"{self.device_name} isn't shared with Home Assistant any more ({e}). "
                                "Share it again in the AI Gateway app: People → Home Assistant.") from e

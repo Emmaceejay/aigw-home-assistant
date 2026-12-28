@@ -9,3 +9,5 @@ First version.
   home; pasting a newer code updates it.
 - Lights, switches and outlets, fans (with speed groups), sensors and binary sensors.
 - Follows devices to new addresses by itself.
+- Signs in bound to Home Assistant's own address with devices on firmware 0.11.0, and never the
+  old way again once a device has bound: a false device on the network gets nothing.
