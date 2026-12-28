@@ -2,7 +2,7 @@
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Emmaceejay&repository=aigw-home-assistant&category=integration)
 
-Your De-socko / AI Gateway switches, lights, sockets, fans and sensors in Home Assistant, **straight
+Your DSGV Tech Solutions (AI Gateway) switches, lights, sockets, fans and sensors in Home Assistant, **straight
 over your home network**: no gateway, no MQTT broker, no cloud and no account. Home Assistant finds
 the devices by itself and switches them like a family member of your home does.
 

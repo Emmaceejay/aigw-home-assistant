@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "aigw"
-MANUFACTURER = "De-socko"
+MANUFACTURER = "DSGV Tech Solutions"
 POLL_SECONDS = 2          # a "nothing new since?" answer is a few bytes (GET /api/state?since=)
 
 # What each sensor type measures (the firmware's sensor catalogue), so its entities
