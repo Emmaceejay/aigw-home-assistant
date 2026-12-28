@@ -1,0 +1,15 @@
+{
+  "domain": "aigw",
+  "name": "AI Gateway devices",
+  "codeowners": ["@Emmaceejay"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Emmaceejay/aigw-home-assistant",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Emmaceejay/aigw-home-assistant/issues",
+  "loggers": ["custom_components.aigw"],
+  "requirements": [],
+  "version": "0.1.0",
+  "zeroconf": ["_aigw._tcp.local."]
+}

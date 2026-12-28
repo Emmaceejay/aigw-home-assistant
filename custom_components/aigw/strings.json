@@ -1,0 +1,23 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect your AI Gateway devices",
+        "description": "{found}On the phone with the AI Gateway app: People → Home Assistant, choose the devices, then copy the code and paste it here. Home Assistant then reaches the devices on your home network, with no account, broker or cloud.",
+        "data": {"code": "Code from the app"},
+        "data_description": {"code": "It starts with aigw1. Keep it private: it lets Home Assistant switch the devices shared with it."}
+      }
+    },
+    "error": {
+      "bad_code": "That isn't a code from the AI Gateway app. Copy it again (People → Home Assistant → Copy the code).",
+      "not_in_code": "This code doesn't include the device that was found. In the app, add it to Home Assistant's devices, then copy the new code."
+    },
+    "abort": {
+      "already_configured": "Already connected: Home Assistant keeps the devices' addresses up to date by itself.",
+      "updated": "Updated: Home Assistant now has the devices in the new code.",
+      "not_device": "Not an AI Gateway device.",
+      "not_set_up": "This device isn't set up yet. Set it up with the AI Gateway app first; Home Assistant finds it again then."
+    }
+  }
+}
